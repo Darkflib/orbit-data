@@ -7,6 +7,8 @@ name = "orbit-data"
 version = "0.1.0"
 description = "Static orbital and catalogue data publisher for Darkflib/orbit"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
   "httpx>=0.28.1,<0.29",
