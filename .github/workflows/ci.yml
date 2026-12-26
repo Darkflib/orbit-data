@@ -17,18 +17,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7
         with:
-          python-version: "3.14"
-      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
-          version: "0.12.3"
+          python-version: "3.15"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
           enable-cache: true
       - run: uv sync --locked --all-groups
       - run: uv run ruff format --check .
       - run: uv run ruff check .
       - run: uv run mypy src tests
-      - run: uv run pylint src tests
+      # Avoid dill/Python 3.15 pickling failures in pylint multiprocessing.
+      - run: uv run pylint --jobs=1 src tests
       - run: uv run bandit -c pyproject.toml -r src
       - run: uv run pytest
 
@@ -36,6 +39,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Install Podman
         run: sudo apt-get update && sudo apt-get install --yes podman
       - name: Build image
@@ -47,7 +52,7 @@ jobs:
           podman run --rm --read-only --user 65532:65532 \
             --security-opt=no-new-privileges --cap-drop all --cap-add NET_BIND_SERVICE \
             --volume "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
-            docker.io/library/caddy:2.11.4-alpine \
+            docker.io/library/caddy:2.11.9-alpine \
             caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
       - name: Smoke test read-only static server
         run: |
@@ -63,10 +68,10 @@ jobs:
             --publish 127.0.0.1::8080 \
             --volume "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
             --volume "$test_root:/srv/orbit-data:ro" \
-            docker.io/library/caddy:2.11.4-alpine \
+            docker.io/library/caddy:2.11.9-alpine \
             caddy run --config /etc/caddy/Caddyfile --adapter caddyfile
           port="$(podman port orbit-data-caddy 8080/tcp | sed 's/.*://')"
-          for attempt in 1 2 3 4 5; do
+          for _attempt in 1 2 3 4 5; do
             if curl --fail --silent "http://127.0.0.1:${port}/healthz"; then
               break
             fi
@@ -89,8 +94,10 @@ jobs:
       digest: ${{ steps.publish.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
-      - uses: anchore/sbom-action/download-syft@3ad7283483fc7af8ff2b4ea19663c2d5ca935e26 # v0.24.2
+        with:
+          persist-credentials: false
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
       - name: Install Podman
         run: sudo apt-get update && sudo apt-get install --yes podman
       - name: Build and publish
@@ -111,7 +118,7 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           cosign sign --yes "$image@${digest}"
           { echo "image=$image"; echo "tag=sha-${GITHUB_SHA}"; echo "digest=$digest"; } >> "$GITHUB_OUTPUT"
-          echo "Signed: \`$image:sha-${GITHUB_SHA}@${digest}\`. Promoted by the next job; by hand, from a Darkflib/gitops checkout: \`python3 quadlet/bin/promote.py orbit $image sha-${GITHUB_SHA} --pr\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Signed: \`$image:sha-${GITHUB_SHA}@${digest}\`. Promotion happens in Darkflib/gitops' Promote workflow, which pins the latest signed build hourly; run it by hand there to promote at once." >> "$GITHUB_STEP_SUMMARY"
 
       # SLSA provenance and an SPDX SBOM on the signed digest, stored beside the image
       # (push-to-registry). Darkflib/gitops's policy.toml requires both ("github" kind) before
@@ -140,7 +147,7 @@ jobs:
           sbom-path: ${{ runner.temp }}/sbom.spdx.json
           push-to-registry: true
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: sbom-${{ github.sha }}
           path: ${{ runner.temp }}/sbom.spdx.json
@@ -165,55 +172,3 @@ jobs:
               "${IMAGE}@${DIGEST}" >/dev/null
           done
           echo "signature, provenance and SBOM verify for ${IMAGE}@${DIGEST}"
-
-  # Opens the pin as a PR in Darkflib/gitops and merges it once that repository's checks pass.
-  # Nothing here touches a host: each host's reconcile agent pulls the merged pin and verifies
-  # the signature again before running anything.
-  #
-  # Secrets:
-  #   GITOPS_TOKEN  contents:write + pull-requests:write on Darkflib/gitops
-  promote:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: publish
-    runs-on: ubuntu-latest
-    timeout-minutes: 15 # promote.py waits up to 8 for the PR's checks
-    permissions:
-      contents: read
-      packages: read # promote.py reads the manifest and its signature
-    env:
-      IMAGE: ${{ needs.publish.outputs.image }}
-      TAG: ${{ needs.publish.outputs.tag }}
-    steps:
-      - name: Require GITOPS_TOKEN
-        # Without this the failure is actions/checkout complaining about an empty token.
-        env:
-          GITOPS_TOKEN: ${{ secrets.GITOPS_TOKEN }}
-        run: |
-          if [ -z "$GITOPS_TOKEN" ]; then
-            echo "::error::GITOPS_TOKEN is not set on this repository, so $IMAGE:$TAG is published and signed but not promoted. Add the secret (contents:write and pull-requests:write on Darkflib/gitops) and re-run this job, or promote by hand from a gitops checkout: python3 quadlet/bin/promote.py orbit $IMAGE $TAG --pr"
-            exit 1
-          fi
-      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
-      - name: Log in to GHCR for cosign
-        env:
-          REGISTRY_TOKEN: ${{ github.token }}
-        run: printf '%s' "$REGISTRY_TOKEN" | cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-      - name: Check out gitops
-        # Credentials persist on purpose: promote.py pushes the promote branch with them.
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: Darkflib/gitops
-          token: ${{ secrets.GITOPS_TOKEN }}
-          path: gitops
-      - name: Promote
-        # Verifies the signature against policy.toml, pins the digest and opens a PR, and merges
-        # it once its checks pass.
-        # Does nothing if this digest is already pinned.
-        env:
-          GH_TOKEN: ${{ secrets.GITOPS_TOKEN }}
-          GHCR_TOKEN: ${{ github.token }}
-        working-directory: gitops
-        run: |
-          git config user.name "orbit-publish"
-          git config user.email "orbit-publish@users.noreply.github.com"
-          python3 quadlet/bin/promote.py orbit "$IMAGE" "$TAG" --pr
