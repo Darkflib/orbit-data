@@ -6,9 +6,9 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-import orjson
 import pytest
 
+from orbit_data import jsonio
 from orbit_data.config import AppConfig
 from orbit_data.health import CRITICAL, OK, WARNING, Check, evaluate
 from tests.support import make_config
@@ -18,7 +18,7 @@ NOW = datetime(2026, 8, 10, 12, 0, tzinfo=UTC)
 
 def _write(path: Path, document: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(orjson.dumps(document))
+    path.write_bytes(jsonio.dumps(document))
 
 
 def _healthy(config: AppConfig, *, gp_age: timedelta = timedelta(hours=1)) -> None:

@@ -4,9 +4,9 @@
 
 from copy import deepcopy
 
-import orjson
 import pytest
 
+from orbit_data import jsonio
 from orbit_data.config import GpDatasetConfig
 from orbit_data.omm import OmmValidationError, validate_omm_json
 from tests.support import omm_payload, omm_record
@@ -35,16 +35,16 @@ def test_valid_payload_metadata() -> None:
         (b"not-json", "not valid JSON"),
         (b"{}", "must be a JSON array"),
         (b"[]", "below minimum"),
-        (orjson.dumps(["record"]), "not an object"),
-        (orjson.dumps([{}]), "missing fields"),
-        (orjson.dumps([omm_record(EPOCH="bad")]), "invalid EPOCH"),
-        (orjson.dumps([omm_record(NORAD_CAT_ID="bad")]), "invalid NORAD_CAT_ID"),
-        (orjson.dumps([omm_record(NORAD_CAT_ID=0)]), "out-of-range NORAD_CAT_ID"),
-        (orjson.dumps([omm_record(MEAN_MOTION=0)]), "out-of-range MEAN_MOTION"),
-        (orjson.dumps([omm_record(ECCENTRICITY=1)]), "out-of-range ECCENTRICITY"),
-        (orjson.dumps([omm_record(INCLINATION=181)]), "out-of-range INCLINATION"),
-        (orjson.dumps([omm_record(RA_OF_ASC_NODE=361)]), "out-of-range RA_OF_ASC_NODE"),
-        (orjson.dumps([omm_record(BSTAR="NaN")]), "non-finite BSTAR"),
+        (jsonio.dumps(["record"]), "not an object"),
+        (jsonio.dumps([{}]), "missing fields"),
+        (jsonio.dumps([omm_record(EPOCH="bad")]), "invalid EPOCH"),
+        (jsonio.dumps([omm_record(NORAD_CAT_ID="bad")]), "invalid NORAD_CAT_ID"),
+        (jsonio.dumps([omm_record(NORAD_CAT_ID=0)]), "out-of-range NORAD_CAT_ID"),
+        (jsonio.dumps([omm_record(MEAN_MOTION=0)]), "out-of-range MEAN_MOTION"),
+        (jsonio.dumps([omm_record(ECCENTRICITY=1)]), "out-of-range ECCENTRICITY"),
+        (jsonio.dumps([omm_record(INCLINATION=181)]), "out-of-range INCLINATION"),
+        (jsonio.dumps([omm_record(RA_OF_ASC_NODE=361)]), "out-of-range RA_OF_ASC_NODE"),
+        (jsonio.dumps([omm_record(BSTAR="NaN")]), "non-finite BSTAR"),
     ],
 )
 def test_invalid_payload(payload: bytes, message: str) -> None:
@@ -57,7 +57,7 @@ def test_duplicate_identifier_is_rejected() -> None:
 
     with pytest.raises(OmmValidationError, match="duplicate NORAD_CAT_ID"):
         validate_omm_json(
-            orjson.dumps([record, deepcopy(record)]), DATASET, previous_record_count=None
+            jsonio.dumps([record, deepcopy(record)]), DATASET, previous_record_count=None
         )
 
 

@@ -5,9 +5,9 @@
 import csv
 from pathlib import Path
 
-import orjson
 import pytest
 
+from orbit_data import jsonio
 from orbit_data.omm import OmmValidationError
 from orbit_data.omm_csv import parse_omm_csv
 from tests.support import (
@@ -38,7 +38,23 @@ def test_records_match_the_json_format_gp_php_serves() -> None:
     for byte, because consumers read the published file and not the response.
     """
 
-    assert orjson.dumps(parse_omm_csv(omm_csv_payload(3))) == omm_payload(3)
+    assert jsonio.dumps(parse_omm_csv(omm_csv_payload(3))) == omm_payload(3)
+
+
+def test_a_converted_record_serializes_to_the_recorded_bytes() -> None:
+    """Pinned as a literal, because the test above uses one encoder for both sides.
+
+    Recorded from orjson 3.13.0, which wrote the published files before `jsonio`.
+    """
+
+    assert jsonio.dumps(parse_omm_csv(omm_csv_payload(1))) == (
+        b'[{"OBJECT_NAME":"OBJECT 25544","OBJECT_ID":"1998-067A",'
+        b'"EPOCH":"2026-08-09T12:00:00.000000","MEAN_MOTION":15.5,"ECCENTRICITY":0.0004,'
+        b'"INCLINATION":51.64,"RA_OF_ASC_NODE":120.0,"ARG_OF_PERICENTER":90.0,'
+        b'"MEAN_ANOMALY":270.0,"EPHEMERIS_TYPE":0,"CLASSIFICATION_TYPE":"U",'
+        b'"NORAD_CAT_ID":25544,"ELEMENT_SET_NO":999,"REV_AT_EPOCH":12345,"BSTAR":0.00001,'
+        b'"MEAN_MOTION_DOT":0.0001,"MEAN_MOTION_DDOT":0.0}]'
+    )
 
 
 def test_values_carry_the_types_the_json_format_gives_them() -> None:
@@ -143,10 +159,10 @@ def test_an_oversized_field_is_rejected() -> None:
 
 
 def test_an_integer_too_large_to_serialize_is_rejected() -> None:
-    """Bounded here so `orjson.dumps` cannot raise downstream.
+    """Bounded here so `jsonio.dumps` cannot raise downstream.
 
-    Python integers are unbounded and orjson's are not. An absurd NORAD_CAT_ID
-    would survive `int()`, reach `orjson.dumps` in `_handle_response`, and raise
+    Python integers are unbounded and `jsonio`'s are not. An absurd NORAD_CAT_ID
+    would survive `int()`, reach `jsonio.dumps` in `_handle_response`, and raise
     `JSONEncodeError` — a `TypeError`, and so another escape from the
     per-dataset handling. The validator's own range check never gets a look in,
     because serialization happens first.
@@ -176,7 +192,7 @@ def test_matches_recorded_upstream_response() -> None:
     """
 
     ours = parse_omm_csv(_fixture("gp-stations.csv"))
-    upstream = orjson.loads(_fixture("gp-stations.json"))
+    upstream = jsonio.loads(_fixture("gp-stations.json"))
 
     assert len(ours) == len(upstream)
     for ours_record, upstream_record in zip(ours, upstream, strict=True):

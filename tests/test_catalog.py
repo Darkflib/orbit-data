@@ -6,8 +6,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
-import orjson
 
+from orbit_data import jsonio
 from orbit_data.catalog import CatalogUpdater
 from tests.support import make_config
 from tests.test_catalog_sources import gcat_payload, satcat_payload
@@ -35,9 +35,9 @@ def test_catalog_release_is_published_atomically(tmp_path: Path) -> None:
     assert result.record_count == 1
     current = config.storage.root / "public/v1/data"
     assert current.is_symlink()
-    assert orjson.loads((current / "catalog-index.json").read_bytes())[0]["norad"] == "25544"
+    assert jsonio.loads((current / "catalog-index.json").read_bytes())[0]["norad"] == "25544"
     assert (current / "enrichment/25.json").exists()
-    manifest = orjson.loads((current / "manifest.json").read_bytes())
+    manifest = jsonio.loads((current / "manifest.json").read_bytes())
     assert manifest["counts"]["records"] == 1
     assert manifest["sources"]["satcat"]["stale"] is False
 
@@ -93,7 +93,7 @@ def test_network_outage_reuses_cached_sources(tmp_path: Path) -> None:
 
     assert result.successful
     assert not result.changed
-    status = orjson.loads((config.storage.root / "public/v1/status/catalog.json").read_bytes())
+    status = jsonio.loads((config.storage.root / "public/v1/status/catalog.json").read_bytes())
     assert status["sources"]["satcat"]["stale"] is True
     assert "offline" in status["sources"]["satcat"]["error"]
 
@@ -112,7 +112,7 @@ def test_first_run_failure_does_not_publish(tmp_path: Path) -> None:
 
     assert not result.successful
     assert not (config.storage.root / "public/v1/data").exists()
-    status = orjson.loads((config.storage.root / "public/v1/status/catalog.json").read_bytes())
+    status = jsonio.loads((config.storage.root / "public/v1/status/catalog.json").read_bytes())
     assert status["result"] == "failed"
 
 
@@ -150,7 +150,7 @@ def test_large_record_drop_keeps_previous_release(tmp_path: Path) -> None:
     result = updater.run()
 
     assert not result.successful
-    current_index = orjson.loads(
+    current_index = jsonio.loads(
         (config.storage.root / "public/v1/data/catalog-index.json").read_bytes()
     )
     assert len(current_index) == 10

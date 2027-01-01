@@ -8,8 +8,8 @@ from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 
 import httpx
-import orjson
 
+from orbit_data import jsonio
 from orbit_data.catalog_sources import (
     CatalogParseError,
     merge_catalogues,
@@ -203,9 +203,9 @@ class CatalogUpdater:
     def _current_manifest(self) -> dict[str, object]:
         path = self.config.storage.root / "public" / "v1" / "data" / "manifest.json"
         try:
-            document = orjson.loads(path.read_bytes())
+            document = jsonio.loads(path.read_bytes())
             return document if isinstance(document, dict) else {}
-        except (OSError, orjson.JSONDecodeError):
+        except (OSError, jsonio.JSONDecodeError):
             return {}
 
     @staticmethod

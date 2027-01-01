@@ -16,8 +16,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-import orjson
-
+from orbit_data import jsonio
 from orbit_data.config import AppConfig, GpDerivedConfig
 from orbit_data.gp_state import DatasetState, GpUpdateError, state_path, status_path
 from orbit_data.omm import OmmValidationError, validate_omm_json
@@ -177,8 +176,8 @@ class GpDeriver:
 
         path = self.config.storage.root / "public" / "v1" / "gp" / f"{source_name}.json"
         try:
-            records = orjson.loads(path.read_bytes())
-        except (OSError, orjson.JSONDecodeError) as exc:
+            records = jsonio.loads(path.read_bytes())
+        except (OSError, jsonio.JSONDecodeError) as exc:
             raise GpUpdateError(f"cannot read published source {source_name}: {exc}") from exc
         if not isinstance(records, list):
             raise GpUpdateError(f"published source {source_name} is not a JSON array")
@@ -208,7 +207,7 @@ class GpDeriver:
         """Filter, validate and publish one derived dataset."""
 
         selected = [record for record in records if self._selects(rule, record)]
-        payload = orjson.dumps(selected)
+        payload = jsonio.dumps(selected)
         # The same guard a fetched dataset gets, and it earns its place here for
         # a different reason: upstream renaming a family of objects would
         # silently empty a layer, and the count floor is the only thing that

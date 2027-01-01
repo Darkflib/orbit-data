@@ -16,8 +16,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
-import orjson
 
+from orbit_data import jsonio
 from orbit_data.gp import GpUpdater
 from tests.support import make_config, omm_csv, omm_csv_payload, omm_payload, omm_records
 
@@ -52,7 +52,7 @@ def test_csv_on_the_wire_publishes_the_json_that_used_to_arrive(tmp_path: Path) 
     `FORMAT=JSON` gives it. It is deliberately not evidence about gp.php's own
     output — there is no recorded upstream body in this repo, and while the
     service is in CelesTrak's firewall there is no fetching one. The published
-    bytes are `orjson`'s rendering either way, exactly as the derived datasets
+    bytes are `jsonio`'s rendering either way, exactly as the derived datasets
     have always been; upstream's whitespace was never part of the contract.
     """
 
@@ -66,7 +66,7 @@ def test_csv_on_the_wire_publishes_the_json_that_used_to_arrive(tmp_path: Path) 
 
     published = (config.storage.root / "public/v1/gp/active.json").read_bytes()
     assert published == omm_payload(4)
-    status = orjson.loads((config.storage.root / "public/v1/status/gp/active.json").read_bytes())
+    status = jsonio.loads((config.storage.root / "public/v1/status/gp/active.json").read_bytes())
     # `sha256` has always meant "the hash of the file we published", and what is
     # published is the JSON, not the CSV that carried it. Hashing the response
     # would keep the field's name and silently change what consumers can check.
@@ -94,7 +94,7 @@ def test_recorded_response_size_is_the_csv_that_crossed_the_wire(tmp_path: Path)
 
     assert len(served) < len(omm_payload(4))
     assert result.daily_bytes == len(served)
-    state = orjson.loads((config.storage.root / "state/gp/active.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/active.json").read_bytes())
     assert state["last_response_bytes"] == len(served)
 
 
@@ -129,7 +129,7 @@ def test_truncated_csv_body_is_rejected_rather_than_published_short(tmp_path: Pa
 
     assert result.stopped
     assert (config.storage.root / "public/v1/gp/active.json").read_bytes() == omm_payload(10)
-    state = orjson.loads((config.storage.root / "state/gp/active.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/active.json").read_bytes())
     assert state["last_result"] == "validation-error"
     assert "fields, expected" in state["error"]
 
@@ -164,7 +164,7 @@ def test_csv_truncated_on_a_row_boundary_is_caught_by_the_count_guards(tmp_path:
 
     assert result.stopped
     assert (config.storage.root / "public/v1/gp/active.json").read_bytes() == omm_payload(10)
-    state = orjson.loads((config.storage.root / "state/gp/active.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/active.json").read_bytes())
     assert state["last_result"] == "validation-error"
     assert "record count dropped" in state["error"]
 
@@ -188,7 +188,7 @@ def test_a_json_era_size_does_not_freeze_the_dataset_after_the_switch(tmp_path: 
     state_path = config.storage.root / "state/gp/active.json"
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_bytes(
-        orjson.dumps(
+        jsonio.dumps(
             {
                 "last_attempt": NOW.isoformat(),
                 "last_success": NOW.isoformat(),
@@ -209,7 +209,7 @@ def test_a_json_era_size_does_not_freeze_the_dataset_after_the_switch(tmp_path: 
     ).run()
 
     assert result.published == 1
-    state = orjson.loads(state_path.read_bytes())
+    state = jsonio.loads(state_path.read_bytes())
     assert state["last_result"] == "published"
     # Re-measured under the format in use, so the forecast is live again from
     # the next run rather than discarded on every one.
@@ -230,7 +230,7 @@ def test_a_csv_era_size_over_the_cap_is_still_declined(tmp_path: Path) -> None:
     state_path = config.storage.root / "state/gp/active.json"
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_bytes(
-        orjson.dumps(
+        jsonio.dumps(
             {
                 "last_attempt": NOW.isoformat(),
                 "last_result": "published",
@@ -254,5 +254,5 @@ def test_a_csv_era_size_over_the_cap_is_still_declined(tmp_path: Path) -> None:
 
     assert calls == 0
     assert result.skipped == 1
-    state = orjson.loads(state_path.read_bytes())
+    state = jsonio.loads(state_path.read_bytes())
     assert state["last_result"] == "over-dataset-cap"

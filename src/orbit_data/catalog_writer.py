@@ -7,8 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-import orjson
-
+from orbit_data import jsonio
 from orbit_data.catalog_sources import Record, RecordMap
 from orbit_data.publishing import atomic_write_bytes
 
@@ -38,7 +37,7 @@ class CatalogReleaseMetadata:
 
 
 def _json(value: Any) -> bytes:
-    return orjson.dumps(value, option=orjson.OPT_SORT_KEYS) + b"\n"
+    return jsonio.dumps(value, sort_keys=True) + b"\n"
 
 
 def _content_hash(documents: dict[str, Any]) -> str:

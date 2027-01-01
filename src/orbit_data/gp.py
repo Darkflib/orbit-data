@@ -11,8 +11,8 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 import httpx
-import orjson
 
+from orbit_data import jsonio
 from orbit_data.config import AppConfig, GpDatasetConfig
 from orbit_data.derive import GpDeriver
 from orbit_data.gp_state import (
@@ -489,7 +489,7 @@ class GpUpdater:
         # `OmmValidationError`, so a body damaged in transit reaches exactly the
         # handling an unparseable JSON body used to.
         try:
-            document = orjson.dumps(parse_omm_csv(payload))
+            document = jsonio.dumps(parse_omm_csv(payload))
             metadata = validate_omm_json(
                 document,
                 dataset,
@@ -498,7 +498,7 @@ class GpUpdater:
         except OmmValidationError as exc:
             self._record_failure(dataset, state, "validation-error", str(exc))
             raise StopGpRunError(str(exc)) from exc
-        except orjson.JSONEncodeError as exc:
+        except jsonio.JSONEncodeError as exc:
             # `parse_omm_csv` bounds every integer it emits, so nothing it
             # returns should be unserializable and this should be unreachable.
             # It is caught anyway because of where it would land if it were not:

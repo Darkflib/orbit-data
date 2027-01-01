@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
-import orjson
 
+from orbit_data import jsonio
 from orbit_data.gp import GpUpdater
 from tests.support import make_config, omm_csv_payload, omm_payload
 
@@ -40,7 +40,7 @@ def test_valid_response_is_published_with_status(tmp_path: Path) -> None:
     # CSV crossed the wire; JSON reached the volume. The published file is the
     # document consumers already parse, unchanged by the switch.
     assert (config.storage.root / "public/v1/gp/active.json").read_bytes() == omm_payload(2)
-    status = orjson.loads((config.storage.root / "public/v1/status/gp/active.json").read_bytes())
+    status = jsonio.loads((config.storage.root / "public/v1/status/gp/active.json").read_bytes())
     assert status["last_result"] == "published"
     assert status["record_count"] == 2
     assert (config.storage.root / "public/v1/status/gp.json").exists()
@@ -99,7 +99,7 @@ def test_unchanged_403_keeps_last_known_good_file(tmp_path: Path) -> None:
     assert not result.blocked
     assert result.published == 0
     assert (config.storage.root / "public/v1/gp/active.json").read_bytes() == omm_payload()
-    state = orjson.loads((config.storage.root / "state/gp/active.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/active.json").read_bytes())
     assert state["last_result"] == "not-updated"
     assert state["last_success"] == NOW.isoformat()
 
@@ -119,7 +119,7 @@ def test_unexplained_403_stops_the_run_and_records_the_reason(tmp_path: Path) ->
     assert result.stopped
     assert result.blocked
     assert result.stop_reason == "forbidden"
-    state = orjson.loads((config.storage.root / "state/gp/active.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/active.json").read_bytes())
     assert state["last_result"] == "forbidden"
     # The body is the only thing that says *why*; discarding it is what made the
     # original failure unreadable in the journal.
@@ -144,7 +144,7 @@ def test_invalid_response_stops_and_preserves_current_file(tmp_path: Path) -> No
     assert result.stopped
     assert result.failed == 1
     assert (config.storage.root / "public/v1/gp/active.json").read_bytes() == omm_payload()
-    state = orjson.loads((config.storage.root / "state/gp/active.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/active.json").read_bytes())
     assert state["last_result"] == "validation-error"
 
 
@@ -179,7 +179,7 @@ maximum_count_drop_fraction = 1
     assert result.stopped
     assert result.failed == 1
     assert calls == 1
-    state = orjson.loads((config.storage.root / "state/gp/first.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/first.json").read_bytes())
     assert state["last_result"] == "upstream-error"
 
 
@@ -252,7 +252,7 @@ def test_consecutive_network_failures_stop_the_run_as_blocked(tmp_path: Path) ->
     assert result.blocked
     assert result.stop_reason == "unreachable"
     assert calls == 2
-    state = orjson.loads((config.storage.root / "state/gp/first.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/first.json").read_bytes())
     assert state["last_result"] == "network-error"
 
 
@@ -367,7 +367,7 @@ def test_oversized_response_is_not_published(tmp_path: Path) -> None:
 
     assert result.stopped
     assert not (config.storage.root / "public/v1/gp/active.json").exists()
-    state = orjson.loads((config.storage.root / "state/gp/active.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/active.json").read_bytes())
     assert state["last_result"] == "response-too-large"
 
 
@@ -410,7 +410,7 @@ def test_large_record_drop_is_not_published(tmp_path: Path) -> None:
     result = updater.run()
 
     assert result.stopped
-    published = orjson.loads((config.storage.root / "public/v1/gp/active.json").read_bytes())
+    published = jsonio.loads((config.storage.root / "public/v1/gp/active.json").read_bytes())
     assert len(published) == 10
 
 
@@ -423,7 +423,7 @@ def test_unexpected_http_status_stops_run(tmp_path: Path) -> None:
     ).run()
 
     assert result.stopped
-    state = orjson.loads((config.storage.root / "state/gp/active.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/active.json").read_bytes())
     assert state["last_result"] == "http-error"
 
 
@@ -533,7 +533,7 @@ def test_oversized_response_bytes_still_reach_the_ledger(tmp_path: Path) -> None
     assert result.stopped
     assert result.daily_bytes > 0
     assert result.downloaded_bytes > 0
-    state = orjson.loads((config.storage.root / "state/gp/active.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/active.json").read_bytes())
     assert state["last_result"] == "response-too-large"
 
 
@@ -600,7 +600,7 @@ def test_budget_caps_the_stream_rather_than_overshooting(tmp_path: Path) -> None
     assert not result.stopped
     # The stream was cut at the ceiling instead of being allowed through whole.
     assert result.daily_bytes <= len(payload)
-    state = orjson.loads((config.storage.root / "state/gp/first.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/first.json").read_bytes())
     assert state["last_result"] == "budget-exceeded"
 
 
@@ -618,7 +618,7 @@ def test_wrapped_unchanged_marker_is_still_recognised(tmp_path: Path) -> None:
 
     assert result.successful
     assert not result.blocked
-    state = orjson.loads((config.storage.root / "state/gp/active.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/active.json").read_bytes())
     assert state["last_result"] == "not-updated"
 
 
@@ -654,7 +654,7 @@ def test_run_summary_reports_bandwidth_and_block_state(tmp_path: Path) -> None:
         clock=lambda: NOW,
     ).run()
 
-    summary = orjson.loads((config.storage.root / "public/v1/status/gp.json").read_bytes())
+    summary = jsonio.loads((config.storage.root / "public/v1/status/gp.json").read_bytes())
     assert summary["checked_at"] == NOW.isoformat()
     assert summary["daily_bytes"] == len(payload)
     assert summary["blocked"] is False
@@ -691,7 +691,7 @@ def test_known_size_is_declined_before_the_connection_is_opened(tmp_path: Path) 
     # Sixteen bytes of allowance were left and not one of them was spent.
     assert seen == ["first", "second", "third"]
     assert second.downloaded_bytes == 0
-    state = orjson.loads((config.storage.root / "state/gp/first.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/first.json").read_bytes())
     assert state["last_result"] == "budget-skipped"
     assert state["last_response_bytes"] == len(payload)
     # Nothing reached the network, so nothing may claim an attempt: on state
@@ -723,7 +723,7 @@ def test_dataset_with_no_recorded_size_is_still_attempted(tmp_path: Path) -> Non
     assert calls == 1
     assert result.failed == 1
     assert result.budget_exhausted
-    state = orjson.loads((config.storage.root / "state/gp/active.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/active.json").read_bytes())
     assert state["last_result"] == "budget-exceeded"
     # A truncated stream is not a measurement. Recording it would teach the
     # pre-flight check that this dataset is half its real size.
@@ -815,7 +815,7 @@ maximum_count_drop_fraction = 1
     assert not result.budget_exhausted
     assert not (config.storage.root / "public/v1/gp/first.json").exists()
     assert (config.storage.root / "public/v1/gp/second.json").exists()
-    state = orjson.loads((config.storage.root / "state/gp/first.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/first.json").read_bytes())
     assert state["last_result"] == "over-dataset-cap"
 
 
@@ -849,7 +849,7 @@ maximum_bytes = 1024
     updater = GpUpdater(config, transport=_transport(handler), clock=lambda: current)
     updater.run()
     assert calls == 1
-    state = orjson.loads((config.storage.root / "state/gp/first.json").read_bytes())
+    state = jsonio.loads((config.storage.root / "state/gp/first.json").read_bytes())
     # A lower bound, not the true size: the stream was cut at the cap.
     assert state["last_response_bytes"] > 1024
 
@@ -874,7 +874,7 @@ def test_corrupt_response_size_stays_isolated_to_one_dataset(tmp_path: Path) -> 
     config = make_config(tmp_path, datasets=THREE_DATASETS)
     state_path = config.storage.root / "state" / "gp" / "first.json"
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_bytes(orjson.dumps({"last_response_bytes": "enormous"}))
+    state_path.write_bytes(jsonio.dumps({"last_response_bytes": "enormous"}))
 
     result = GpUpdater(
         config,
@@ -923,7 +923,7 @@ maximum_count_drop_fraction = 1
     assert result.skipped == 1
     # Not a budget condition: the daily window rolls, a per-dataset cap does not.
     assert not result.budget_exhausted
-    status = orjson.loads((config.storage.root / "public/v1/status/gp/active.json").read_bytes())
+    status = jsonio.loads((config.storage.root / "public/v1/status/gp/active.json").read_bytes())
     assert status["last_result"] == "over-dataset-cap"
     assert status["maximum_bytes"] == 1024
 
@@ -941,12 +941,12 @@ def test_status_tree_publishes_the_allowance_and_per_dataset_sizes(tmp_path: Pat
         clock=lambda: NOW,
     ).run()
 
-    summary = orjson.loads((config.storage.root / "public/v1/status/gp.json").read_bytes())
+    summary = jsonio.loads((config.storage.root / "public/v1/status/gp.json").read_bytes())
     assert summary["schemaVersion"] == 1
     assert summary["daily_bytes"] == len(payload)
     assert summary["budget_bytes"] == budget
     assert summary["budget_remaining_bytes"] == budget - len(payload)
-    status = orjson.loads((config.storage.root / "public/v1/status/gp/active.json").read_bytes())
+    status = jsonio.loads((config.storage.root / "public/v1/status/gp/active.json").read_bytes())
     assert status["schemaVersion"] == 1
     assert status["last_response_bytes"] == len(payload)
     assert status["maximum_bytes"] is None
@@ -959,7 +959,7 @@ def test_state_written_before_this_release_still_loads(tmp_path: Path) -> None:
     state_path = config.storage.root / "state/gp/active.json"
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_bytes(
-        orjson.dumps(
+        jsonio.dumps(
             {
                 "last_attempt": NOW.isoformat(),
                 "last_success": NOW.isoformat(),
@@ -985,5 +985,5 @@ def test_state_written_before_this_release_still_loads(tmp_path: Path) -> None:
     # An unmeasured dataset is attempted, and the run records the size for next
     # time rather than refusing to start.
     assert result.published == 1
-    state = orjson.loads(state_path.read_bytes())
+    state = jsonio.loads(state_path.read_bytes())
     assert state["last_response_bytes"] == len(payload)

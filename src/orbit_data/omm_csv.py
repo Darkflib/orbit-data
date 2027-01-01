@@ -75,7 +75,7 @@ _NUMERIC_FIELDS = frozenset(
 # A token gp.php would have rendered as a JSON integer rather than a float.
 _INTEGER_TOKEN = re.compile(r"^[+-]?[0-9]+$")
 
-# Python integers are unbounded and orjson's are not: it raises JSONEncodeError
+# Python integers are unbounded and `jsonio`'s are not: it raises JSONEncodeError
 # outside the signed-64/unsigned-64 window. That exception is a TypeError, not an
 # OmmValidationError, so it would escape the per-dataset handling in `run` and
 # take the whole updater down without even writing a run summary — the same
@@ -102,7 +102,7 @@ def _coerce(field: str, value: str, row: int) -> Any:
         number = float(value)
     except ValueError as exc:
         raise OmmValidationError(f"CSV row {row} has invalid {field}") from exc
-    # orjson renders a non-finite float as `null`, so a NaN or an inf admitted
+    # `jsonio` renders a non-finite float as `null`, so a NaN or an inf admitted
     # here would reach the validator as a field that looks absent rather than as
     # the malformed number it is. Reject it while it can still be named.
     if not math.isfinite(number):

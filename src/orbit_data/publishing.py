@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-import orjson
+from orbit_data import jsonio
 
 _SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -57,7 +57,7 @@ def atomic_write_bytes(path: Path, content: bytes, *, mode: int = 0o644) -> None
 def atomic_write_json(path: Path, document: Mapping[str, Any]) -> None:
     """Serialize a mapping deterministically and atomically replace a JSON file."""
 
-    atomic_write_bytes(path, orjson.dumps(document, option=orjson.OPT_SORT_KEYS) + b"\n")
+    atomic_write_bytes(path, jsonio.dumps(document, sort_keys=True) + b"\n")
 
 
 class ReleasePublisher:

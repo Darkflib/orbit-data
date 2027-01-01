@@ -4,7 +4,6 @@
 
 from pathlib import Path
 
-import orjson
 import pytest
 
 from orbit_data.publishing import (
@@ -29,7 +28,7 @@ def test_atomic_file_writes(tmp_path: Path) -> None:
     atomic_write_bytes(target, b"first\n")
     atomic_write_json(target, {"z": 1, "a": 2})
 
-    assert target.read_bytes() == orjson.dumps({"a": 2, "z": 1}) + b"\n"
+    assert target.read_bytes() == b'{"a":2,"z":1}\n'
     assert not list(target.parent.glob(f".{target.name}.*"))
 
 
