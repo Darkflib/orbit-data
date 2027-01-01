@@ -5,9 +5,9 @@
 import csv
 from pathlib import Path
 
-import orjson
 import pytest
 
+from orbit_data import jsonio
 from orbit_data.omm import OmmValidationError
 from orbit_data.omm_csv import parse_omm_csv
 from tests.support import (
@@ -38,7 +38,7 @@ def test_records_match_the_json_format_gp_php_serves() -> None:
     for byte, because consumers read the published file and not the response.
     """
 
-    assert orjson.dumps(parse_omm_csv(omm_csv_payload(3))) == omm_payload(3)
+    assert jsonio.dumps(parse_omm_csv(omm_csv_payload(3))) == omm_payload(3)
 
 
 def test_values_carry_the_types_the_json_format_gives_them() -> None:
@@ -143,10 +143,10 @@ def test_an_oversized_field_is_rejected() -> None:
 
 
 def test_an_integer_too_large_to_serialize_is_rejected() -> None:
-    """Bounded here so `orjson.dumps` cannot raise downstream.
+    """Bounded here so `jsonio.dumps` cannot raise downstream.
 
-    Python integers are unbounded and orjson's are not. An absurd NORAD_CAT_ID
-    would survive `int()`, reach `orjson.dumps` in `_handle_response`, and raise
+    Python integers are unbounded and `jsonio`'s are not. An absurd NORAD_CAT_ID
+    would survive `int()`, reach `jsonio.dumps` in `_handle_response`, and raise
     `JSONEncodeError` — a `TypeError`, and so another escape from the
     per-dataset handling. The validator's own range check never gets a look in,
     because serialization happens first.
@@ -176,7 +176,7 @@ def test_matches_recorded_upstream_response() -> None:
     """
 
     ours = parse_omm_csv(_fixture("gp-stations.csv"))
-    upstream = orjson.loads(_fixture("gp-stations.json"))
+    upstream = jsonio.loads(_fixture("gp-stations.json"))
 
     assert len(ours) == len(upstream)
     for ours_record, upstream_record in zip(ours, upstream, strict=True):

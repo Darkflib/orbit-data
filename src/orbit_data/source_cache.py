@@ -8,8 +8,8 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-import orjson
 
+from orbit_data import jsonio
 from orbit_data.publishing import atomic_write_bytes, atomic_write_json
 
 
@@ -92,9 +92,9 @@ class ConditionalSourceCache:
         if not path.exists():
             return {}
         try:
-            value = orjson.loads(path.read_bytes())
+            value = jsonio.loads(path.read_bytes())
             return value if isinstance(value, dict) else {}
-        except (OSError, orjson.JSONDecodeError):
+        except (OSError, jsonio.JSONDecodeError):
             return {}
 
     @staticmethod

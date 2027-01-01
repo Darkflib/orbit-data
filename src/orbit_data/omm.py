@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Protocol
 
-import orjson
+from orbit_data import jsonio
 
 
 class RecordBounds(Protocol):
@@ -124,8 +124,8 @@ def validate_omm_json(
     """Validate one complete CelesTrak OMM JSON response."""
 
     try:
-        records = orjson.loads(payload)
-    except orjson.JSONDecodeError as exc:
+        records = jsonio.loads(payload)
+    except jsonio.JSONDecodeError as exc:
         raise OmmValidationError("response is not valid JSON") from exc
     if not isinstance(records, list):
         raise OmmValidationError("OMM response must be a JSON array")

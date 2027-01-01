@@ -6,7 +6,7 @@ import logging
 from datetime import UTC, datetime
 from typing import Any
 
-import orjson
+from orbit_data import jsonio
 
 _STANDARD_FIELDS = {
     "args",
@@ -50,7 +50,7 @@ class JsonFormatter(logging.Formatter):
                 event[key] = value
         if record.exc_info:
             event["exception"] = self.formatException(record.exc_info)
-        return orjson.dumps(event, default=str).decode()
+        return jsonio.dumps(event, default=str).decode()
 
 
 def configure_logging(*, verbose: bool = False) -> None:

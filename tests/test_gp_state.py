@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
-import orjson
 
+from orbit_data import jsonio
 from orbit_data.gp import GpUpdater
 from tests.support import make_config, omm_csv_payload
 from tests.test_gp import THREE_DATASETS
@@ -32,7 +32,7 @@ def test_corrupt_record_count_stays_isolated_to_one_dataset(tmp_path: Path) -> N
     config = make_config(tmp_path, datasets=THREE_DATASETS)
     state_path = config.storage.root / "state" / "gp" / "first.json"
     state_path.parent.mkdir(parents=True, exist_ok=True)
-    state_path.write_bytes(orjson.dumps({"record_count": "twelve"}))
+    state_path.write_bytes(jsonio.dumps({"record_count": "twelve"}))
 
     result = GpUpdater(
         config,

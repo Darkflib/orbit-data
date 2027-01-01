@@ -4,8 +4,7 @@
 
 from pathlib import Path
 
-import orjson
-
+from orbit_data import jsonio
 from orbit_data.catalog_writer import CatalogReleaseMetadata, build_catalog_artifacts
 
 
@@ -45,7 +44,7 @@ def test_artifacts_are_bucketed_and_timestamp_independent(tmp_path: Path) -> Non
     assert first.bucket_count == 2
     assert "enrichment/25.json" in first.files
     assert "enrichment/100.json" in first.files
-    index = orjson.loads(first.files["catalog-index.json"])
+    index = jsonio.loads(first.files["catalog-index.json"])
     assert index[1]["magEst"] == 1
     # Sparse, so a client can flag "no element set" beside a search result
     # without fetching an enrichment shard per hit. Absent for the vast
@@ -55,6 +54,6 @@ def test_artifacts_are_bucketed_and_timestamp_independent(tmp_path: Path) -> Non
 
     first.write_to(tmp_path)
     assert (tmp_path / "manifest.json").exists()
-    assert orjson.loads((tmp_path / "sky/stars.json").read_bytes())["generatedAt"].startswith(
+    assert jsonio.loads((tmp_path / "sky/stars.json").read_bytes())["generatedAt"].startswith(
         "2026-08-09"
     )

@@ -15,8 +15,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-import orjson
-
+from orbit_data import jsonio
 from orbit_data.publishing import atomic_write_json
 
 LOGGER = logging.getLogger("orbit_data.gp")
@@ -129,7 +128,7 @@ class DatasetState:
         if not path.exists():
             return cls()
         try:
-            document = orjson.loads(path.read_bytes())
+            document = jsonio.loads(path.read_bytes())
             if not isinstance(document, dict):
                 raise ValueError("state is not an object")
             state = cls(**document)
@@ -154,7 +153,7 @@ class DatasetState:
                 ):
                     raise ValueError(f"{count_field} must be a non-negative integer")
             return state
-        except (OSError, TypeError, ValueError, orjson.JSONDecodeError) as exc:
+        except (OSError, TypeError, ValueError, jsonio.JSONDecodeError) as exc:
             raise GpUpdateError(f"invalid persistent state for {path.stem}: {exc}") from exc
 
 
@@ -180,10 +179,10 @@ class BandwidthLedger:
     @staticmethod
     def _load(path: Path, now: datetime) -> list[tuple[datetime, int]]:
         try:
-            document = orjson.loads(path.read_bytes())
+            document = jsonio.loads(path.read_bytes())
         except FileNotFoundError:
             return []
-        except (OSError, orjson.JSONDecodeError) as exc:
+        except (OSError, jsonio.JSONDecodeError) as exc:
             # Deliberately fail open, unlike DatasetState. Corrupt dataset state
             # blocks one query; refusing to run without a readable ledger would
             # block all of them, and this is the backstop rather than the

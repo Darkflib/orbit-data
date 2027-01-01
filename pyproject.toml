@@ -12,7 +12,6 @@ license-files = ["LICENSE"]
 requires-python = ">=3.13"
 dependencies = [
   "httpx>=0.29,<0.30",
-  "orjson>=3.11.0,<4",
 ]
 
 [project.scripts]
@@ -57,7 +56,6 @@ branch = true
 [tool.pylint.main]
 py-version = "3.13"
 jobs = 0
-extension-pkg-allow-list = ["orjson"]
 
 [tool.pylint.format]
 max-line-length = 100

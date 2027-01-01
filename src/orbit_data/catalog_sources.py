@@ -10,7 +10,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
-import orjson
+from orbit_data import jsonio
 
 Record = dict[str, Any]
 RecordMap = dict[str, Record]
@@ -295,7 +295,7 @@ def parse_bsc5(  # pylint: disable=too-many-locals
 ) -> list[Record]:
     """Build the naked-eye star artifact from vendored BSC5 data."""
 
-    names = orjson.loads(names_path.read_bytes())
+    names = jsonio.loads(names_path.read_bytes())
     stars: list[Record] = []
     for line in catalog_path.read_text(encoding="ascii").splitlines():
         if len(line) < 107 or not line[:4].strip().isdigit():
@@ -332,7 +332,7 @@ def parse_bsc5(  # pylint: disable=too-many-locals
 def parse_constellations(path: Path) -> list[Record]:
     """Normalize vendored d3-celestial constellation figure lines."""
 
-    source = orjson.loads(path.read_bytes())
+    source = jsonio.loads(path.read_bytes())
     by_identifier: dict[str, Record] = {}
     for feature in source.get("features", []):
         identifier = feature.get("id")

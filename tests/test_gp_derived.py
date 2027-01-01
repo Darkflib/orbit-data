@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
-import orjson
 
+from orbit_data import jsonio
 from orbit_data.gp import GpRunResult, GpUpdater
 from tests.support import make_config, omm_csv, omm_record
 
@@ -96,7 +96,7 @@ def _run(
 
 
 def _names(root: Path, dataset: str) -> list[str]:
-    records = orjson.loads((root / f"public/v1/gp/{dataset}.json").read_bytes())
+    records = jsonio.loads((root / f"public/v1/gp/{dataset}.json").read_bytes())
     return [record["OBJECT_NAME"] for record in records]
 
 
@@ -112,7 +112,7 @@ def test_derived_datasets_are_published_from_the_source(tmp_path: Path) -> None:
     assert _names(root, "starlink") == ["STARLINK-1008", "STARLINK-1012", "STARLINK-9001"]
     assert _names(root, "geo") == ["INTELSAT 901", "STARLINK-9001"]
     # The source is published unfiltered alongside its own subsets.
-    assert len(orjson.loads((root / "public/v1/gp/active.json").read_bytes())) == 5
+    assert len(jsonio.loads((root / "public/v1/gp/active.json").read_bytes())) == 5
 
 
 def test_combined_predicates_select_the_intersection(tmp_path: Path) -> None:
@@ -137,7 +137,7 @@ def test_a_name_that_is_not_a_string_is_excluded(tmp_path: Path) -> None:
 
     _, root = _run(tmp_path, _mixed_payload(), datasets=_SOURCE_ONLY)
     (root / "public/v1/gp/active.json").write_bytes(
-        orjson.dumps(
+        jsonio.dumps(
             [
                 omm_record(1, OBJECT_NAME="STARLINK-9001", MEAN_MOTION=1.0),
                 omm_record(2, OBJECT_NAME=42, MEAN_MOTION=1.0),
@@ -172,7 +172,7 @@ def test_unparsable_mean_motion_in_a_published_source_is_excluded(tmp_path: Path
 
     _, root = _run(tmp_path, _mixed_payload(), datasets=_SOURCE_ONLY)
     (root / "public/v1/gp/active.json").write_bytes(
-        orjson.dumps(
+        jsonio.dumps(
             [
                 omm_record(1, OBJECT_NAME="STARLINK-9001", MEAN_MOTION=1.0),
                 omm_record(2, OBJECT_NAME="STARLINK-9002", MEAN_MOTION="not-a-number"),
@@ -195,14 +195,14 @@ def test_unparsable_mean_motion_in_a_published_source_is_excluded(tmp_path: Path
     assert _names(root, "starlink-geo") == ["STARLINK-9001"]
     assert _names(root, "geo") == ["STARLINK-9001"]
     assert (result.derived_published, result.derived_failed) == (2, 1)
-    status = orjson.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
+    status = jsonio.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
     assert status["last_result"] == "validation-error"
 
 
 def test_derived_status_document_records_the_rule(tmp_path: Path) -> None:
     _, root = _run(tmp_path, _mixed_payload())
 
-    status = orjson.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
+    status = jsonio.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
     assert status["derived_from"] == "active"
     assert status["pattern"] == "^STARLINK"
     assert status["last_result"] == "published"
@@ -217,8 +217,8 @@ def test_derived_status_document_records_the_rule(tmp_path: Path) -> None:
 def test_derived_freshness_is_its_sources_freshness(tmp_path: Path) -> None:
     _, root = _run(tmp_path, _mixed_payload())
 
-    source = orjson.loads((root / "public/v1/status/gp/active.json").read_bytes())
-    derived = orjson.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
+    source = jsonio.loads((root / "public/v1/status/gp/active.json").read_bytes())
+    derived = jsonio.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
     # Not a timestamp of its own: a derived dataset is exactly as fresh as what
     # it was filtered from, which is what makes the age check in `check-health`
     # honest and the re-derivation check idempotent.
@@ -244,7 +244,7 @@ def test_derived_failure_does_not_fail_the_source(tmp_path: Path) -> None:
     assert (root / "public/v1/gp/active.json").exists()
     assert (root / "public/v1/gp/geo.json").exists()
     assert not (root / "public/v1/gp/starlink.json").exists()
-    status = orjson.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
+    status = jsonio.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
     assert status["last_result"] == "validation-error"
     assert "below minimum" in status["error"]
 
@@ -340,7 +340,7 @@ def test_unreadable_source_fails_only_its_derived_datasets(tmp_path: Path) -> No
     ).run()
 
     assert (result.derived_published, result.derived_failed) == (0, 3)
-    status = orjson.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
+    status = jsonio.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
     assert status["last_result"] == "source-unreadable"
 
 
@@ -403,7 +403,7 @@ def test_conversion_from_fetched_clears_inherited_request_fields(tmp_path: Path)
     state_path = root / "state" / "gp" / "starlink.json"
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_bytes(
-        orjson.dumps(
+        jsonio.dumps(
             {
                 "last_attempt": "2026-08-10T18:06:22+00:00",
                 "last_success": "2026-08-10T18:06:22+00:00",
@@ -424,8 +424,8 @@ def test_conversion_from_fetched_clears_inherited_request_fields(tmp_path: Path)
     ).run()
 
     assert result.derived_published == 3
-    state = orjson.loads(state_path.read_bytes())
-    status = orjson.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
+    state = jsonio.loads(state_path.read_bytes())
+    status = jsonio.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
     for document in (state, status):
         assert document["last_http_status"] is None
         assert document["retry_after"] is None
@@ -442,7 +442,7 @@ def test_a_derived_failure_also_clears_inherited_request_fields(tmp_path: Path) 
     state_path = root / "state" / "gp" / "starlink.json"
     state_path.parent.mkdir(parents=True, exist_ok=True)
     state_path.write_bytes(
-        orjson.dumps(
+        jsonio.dumps(
             {
                 "last_http_status": 200,
                 "retry_after": "2026-08-10T20:11:22+00:00",
@@ -459,8 +459,8 @@ def test_a_derived_failure_also_clears_inherited_request_fields(tmp_path: Path) 
         clock=lambda: NOW + timedelta(hours=1),
     ).run()
 
-    state = orjson.loads(state_path.read_bytes())
-    status = orjson.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
+    state = jsonio.loads(state_path.read_bytes())
+    status = jsonio.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
     assert status["last_result"] == "source-unreadable"
     for document in (state, status):
         assert document["last_http_status"] is None
@@ -485,13 +485,13 @@ def test_current_derived_datasets_are_repaired_without_republishing(tmp_path: Pa
 
     # Exactly what the fetched-era release left behind, on a state that is
     # otherwise a current view of the source.
-    state = orjson.loads(state_path.read_bytes())
+    state = jsonio.loads(state_path.read_bytes())
     state |= {
         "last_http_status": 200,
         "retry_after": "2026-08-10T20:11:22+00:00",
         "last_response_bytes": 4_599_386,
     }
-    state_path.write_bytes(orjson.dumps(state))
+    state_path.write_bytes(jsonio.dumps(state))
 
     config = make_config(tmp_path, datasets=_DERIVED_DATASETS)
     result = GpUpdater(
@@ -502,8 +502,8 @@ def test_current_derived_datasets_are_repaired_without_republishing(tmp_path: Pa
 
     # Nothing was republished — the records did not change.
     assert (result.derived_published, result.derived_failed) == (0, 0)
-    repaired = orjson.loads(state_path.read_bytes())
-    status = orjson.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
+    repaired = jsonio.loads(state_path.read_bytes())
+    status = jsonio.loads((root / "public/v1/status/gp/starlink.json").read_bytes())
     for document in (repaired, status):
         assert document["last_http_status"] is None
         assert document["retry_after"] is None

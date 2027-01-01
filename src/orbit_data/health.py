@@ -21,8 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-import orjson
-
+from orbit_data import jsonio
 from orbit_data.config import AppConfig, GpDatasetConfig, GpDerivedConfig
 
 OK = "ok"
@@ -70,8 +69,8 @@ class HealthReport:
 
 def _read_json(path: Path) -> dict[str, Any] | None:
     try:
-        document = orjson.loads(path.read_bytes())
-    except (OSError, orjson.JSONDecodeError):
+        document = jsonio.loads(path.read_bytes())
+    except (OSError, jsonio.JSONDecodeError):
         return None
     return document if isinstance(document, dict) else None
 

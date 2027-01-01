@@ -8,8 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
-import orjson
-
+from orbit_data import jsonio
 from orbit_data.config import AppConfig, load_config
 
 
@@ -136,7 +135,7 @@ def omm_record(identifier: int = 25544, **overrides: Any) -> dict[str, Any]:
 def omm_payload(count: int = 1) -> bytes:
     """Serialize ``count`` unique valid records as gp.php's JSON format."""
 
-    return orjson.dumps(omm_records(count))
+    return jsonio.dumps(omm_records(count))
 
 
 def omm_records(count: int = 1) -> list[dict[str, Any]]:
@@ -149,7 +148,7 @@ def omm_csv(records: Sequence[dict[str, Any]], *, columns: Sequence[str] = CSV_C
     """Render records the way gp.php's CSV format serves them.
 
     Values are written with `repr`, which for the floats in these fixtures is
-    also what orjson emits, so a fixture round-tripped through the parser is
+    also what `jsonio` emits, so a fixture round-tripped through the parser is
     byte-identical to the same fixture serialized straight to JSON. That
     equality is the whole point of the format switch and is asserted directly.
     """
