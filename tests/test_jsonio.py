@@ -80,6 +80,8 @@ def test_dumps_rejects(value: Any) -> None:
         b"9" * 5000,
         b'"\\ud800"',
         b'{"\\uDC00":1}',
+        b'{"a":"\\ud800","a":1}',
+        b'{"a":["\\ud800"],"a":1}',
         b'"\xff"',
         b"\xef\xbb\xbf[]",
         "[1]".encode("utf-16"),

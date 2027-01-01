@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections.abc import Callable
 from json import JSONDecodeError
 from json.encoder import encode_basestring
@@ -32,6 +33,8 @@ _INTEGER_MAXIMUM = 2**64 - 1
 # More digits than any 64-bit integer has. Checked before `int()`, which raises a
 # plain `ValueError` on very long input.
 _INTEGER_MAXIMUM_LENGTH = 20
+# Only meaningful on text that has already parsed as JSON.
+_STRING_LITERAL = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"')
 
 
 class JSONEncodeError(TypeError):
@@ -70,8 +73,11 @@ def loads(payload: bytes) -> Any:
         )
         if "\\ud" in text or "\\uD" in text:
             # An escaped surrogate without its pair decodes to a string that
-            # cannot be written back out as UTF-8. Encoding is what finds it.
-            json.dumps(document, ensure_ascii=False).encode("utf-8")
+            # cannot be written back out as UTF-8. The text is checked rather
+            # than the document, which has already dropped the earlier values of
+            # any repeated key.
+            for literal in _STRING_LITERAL.findall(text):
+                json.loads(literal).encode("utf-8")
     except JSONDecodeError:
         raise
     except (ValueError, RecursionError) as exc:
